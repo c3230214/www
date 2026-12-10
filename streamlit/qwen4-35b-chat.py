@@ -11,7 +11,7 @@ import uuid
 st.set_page_config(page_title="Qwen4 & LibreOffice App", layout="centered")
 
 # ==========================================
-# 1. ブラウザのポップアップを使った簡易認証
+# 1. ブラウザのポップアップを使った簡易認証（修正版）
 # ==========================================
 AUTH_ID = "kryota"
 AUTH_PW = "mattiya100"
@@ -19,33 +19,40 @@ AUTH_PW = "mattiya100"
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
-# URLクエリパラメータ経由でJSのprompt結果を受け取る
-if st.query_params.get("auth_id") == AUTH_ID and st.query_params.get("auth_pw") == AUTH_PW:
-    st.session_state.authenticated = True
-    st.query_params.clear()
-    st.rerun()
+# クエリパラメータから認証情報を確認（一致したらそのまま認証済みにしてパラメータを消す）
+if not st.session_state.authenticated:
+    qid = st.query_params.get("auth_id", "")
+    qpw = st.query_params.get("auth_pw", "")
+    if qid == AUTH_ID and qpw == AUTH_PW:
+        st.session_state.authenticated = True
+        st.query_params.clear()
 
+# 未認証の場合のみポップアップを表示して処理を止める
 if not st.session_state.authenticated:
     st.info("ブラウザのポップアップでIDとパスワードを入力してください。")
     components.html(
-        f"""
+        """
         <script>
-        (function() {{
-            const url = new URL(window.parent.location.href);
-            if (url.searchParams.has("auth_tried")) {{
-                alert("IDまたはパスワードが違います。再読み込みしてやり直してください。");
+        (function() {
+            // iframe内のコンポーネントからアプリ本体のwindowを取得
+            const appWin = window.parent;
+            const url = new URL(appWin.location.href);
+
+            if (url.searchParams.get("auth_tried") === "1") {
+                alert("IDまたはパスワードが違います。下の「認証ポップアップを再表示」を押してください。");
                 return;
-            }}
-            const uid = window.parent.prompt("IDを入力してください:");
+            }
+
+            const uid = prompt("IDを入力してください:");
             if (uid === null) return;
-            const upw = window.parent.prompt("パスワードを入力してください:");
+            const upw = prompt("パスワードを入力してください:");
             if (upw === null) return;
 
             url.searchParams.set("auth_id", uid);
             url.searchParams.set("auth_pw", upw);
             url.searchParams.set("auth_tried", "1");
-            window.parent.location.href = url.toString();
-        }})();
+            appWin.location.href = url.toString();
+        })();
         </script>
         """,
         height=0,
@@ -115,7 +122,6 @@ for msg in messages:
             st.markdown(msg["content"])
 
 if prompt := st.chat_input("メッセージを入力（例：企画書の骨子を作って）"):
-    # 初回発言を履歴のタイトルに設定
     if len(messages) == 1:
         current_session["title"] = prompt[:18] + ("..." if len(prompt) > 18 else "")
 
