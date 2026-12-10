@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 from openai import OpenAI
 from docx import Document
 from pdf2image import convert_from_bytes
@@ -11,7 +10,7 @@ import uuid
 st.set_page_config(page_title="Qwen4 & LibreOffice App", layout="centered")
 
 # ==========================================
-# 1. ブラウザのポップアップを使った簡易認証（修正版）
+# 1. 画面オーバーレイ＋ポップアップ認証 (@st.dialog)
 # ==========================================
 AUTH_ID = "kryota"
 AUTH_PW = "mattiya100"
@@ -19,47 +18,26 @@ AUTH_PW = "mattiya100"
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
-# クエリパラメータから認証情報を確認（一致したらそのまま認証済みにしてパラメータを消す）
+@st.dialog("🔒 ログイン認証")
+def login_dialog():
+    st.write("アプリを利用するにはIDとパスワードを入力してください。")
+    with st.form("login_form"):
+        uid = st.text_input("ID")
+        upw = st.text_input("パスワード", type="password")
+        submitted = st.form_submit_button("ログイン", use_container_width=True)
+        if submitted:
+            if uid == AUTH_ID and upw == AUTH_PW:
+                st.session_state.authenticated = True
+                st.rerun()
+            else:
+                st.error("IDまたはパスワードが正しくありません。")
+
 if not st.session_state.authenticated:
-    qid = st.query_params.get("auth_id", "")
-    qpw = st.query_params.get("auth_pw", "")
-    if qid == AUTH_ID and qpw == AUTH_PW:
-        st.session_state.authenticated = True
-        st.query_params.clear()
-
-# 未認証の場合のみポップアップを表示して処理を止める
-if not st.session_state.authenticated:
-    st.info("ブラウザのポップアップでIDとパスワードを入力してください。")
-    components.html(
-        """
-        <script>
-        (function() {
-            // iframe内のコンポーネントからアプリ本体のwindowを取得
-            const appWin = window.parent;
-            const url = new URL(appWin.location.href);
-
-            if (url.searchParams.get("auth_tried") === "1") {
-                alert("IDまたはパスワードが違います。下の「認証ポップアップを再表示」を押してください。");
-                return;
-            }
-
-            const uid = prompt("IDを入力してください:");
-            if (uid === null) return;
-            const upw = prompt("パスワードを入力してください:");
-            if (upw === null) return;
-
-            url.searchParams.set("auth_id", uid);
-            url.searchParams.set("auth_pw", upw);
-            url.searchParams.set("auth_tried", "1");
-            appWin.location.href = url.toString();
-        })();
-        </script>
-        """,
-        height=0,
-    )
-    if st.button("認証ポップアップを再表示"):
-        st.query_params.clear()
-        st.rerun()
+    login_dialog()
+    # ダイアログ右上の「×」で閉じられた場合のフォールバック
+    st.info("認証が完了していません。下のボタンからログインしてください。")
+    if st.button("ログイン画面を開く"):
+        login_dialog()
     st.stop()
 
 # ==========================================
@@ -70,7 +48,7 @@ if "OPENROUTER_API_KEY" not in st.secrets:
     st.stop()
 
 client = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
+    base_url="https://openrouter.ai",
     api_key=st.secrets["OPENROUTER_API_KEY"],
 )
 
