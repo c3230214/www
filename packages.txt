@@ -1,3 +1,4 @@
 libreoffice-writer
 libreoffice-calc
 fonts-noto-cjk
+poppler-utils
