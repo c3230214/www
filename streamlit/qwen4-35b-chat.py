@@ -48,7 +48,7 @@ if "OPENROUTER_API_KEY" not in st.secrets:
     st.stop()
 
 client = OpenAI(
-    base_url="https://openrouter.ai",
+    base_url="https://openrouter.ai/api/v1",
     api_key=st.secrets["OPENROUTER_API_KEY"],
 )
 
